@@ -72,3 +72,38 @@ def parse_tables_csv(path: str | Path) -> List[Table]:
             )
 
     return tables
+
+
+def parse_assignment_csv(path: str | Path) -> Dict[str, List[GraduateGroup]]:
+    path = Path(path)
+    assignment: Dict[str, List[GraduateGroup]] = {}
+
+    with path.open(newline="", encoding="utf-8") as csvfile:
+        reader = csv.DictReader(csvfile)
+        for row in reader:
+            table_id = (row.get("table_id") or "").strip()
+            if not table_id:
+                raise ValueError("table_id is required for every assignment row")
+
+            graduate_id = (row.get("graduate_id") or "").strip()
+            if not graduate_id:
+                raise ValueError("graduate_id is required for every assignment row")
+
+            group_size = _parse_int((row.get("group_size") or "").strip() or "0", "group_size")
+            if group_size < 1:
+                raise ValueError("group_size must be at least 1")
+
+            name = (row.get("name") or "").strip() or None
+
+            group = GraduateGroup(
+                graduate_id=graduate_id,
+                name=name,
+                group_size=group_size,
+                nearby_ids=[],  # Not included in assignment CSV
+            )
+
+            if table_id not in assignment:
+                assignment[table_id] = []
+            assignment[table_id].append(group)
+
+    return assignment

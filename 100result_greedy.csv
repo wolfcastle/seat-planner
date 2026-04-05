@@ -1,0 +1,17 @@
+table_id,graduate_id,name,group_size
+T01,J4,Jock4,8
+T02,N4,Nerd4,8
+T03,B4,Bandgeek4,8
+T04,G4,Goth4,8
+T05,J3,Jock3,7
+T06,N3,Nerd3,7
+T07,B3,Bandgeek3,7
+T08,G3,Goth3,7
+T09,J1,Jock1,5
+T09,J2,Jock2,5
+T10,N1,Nerd1,5
+T10,N2,Nerd2,5
+T11,B1,Bandgeek1,5
+T11,B2,Bandgeek2,5
+T12,G1,Goth1,5
+T12,G2,Goth2,5
