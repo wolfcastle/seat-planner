@@ -22,4 +22,29 @@ T1,3,1,1,A
         result = main(["--graduates", str(grads_path), "--tables", str(tables_path), "--output", str(output_path)])
         assert result == 0
         assert output_path.exists()
-        assert output_path.read_text(encoding="utf-8").startswith("table_id,graduate_id,name,group_size")
+        content = output_path.read_text(encoding="utf-8")
+        assert "table_id,graduate_id,name,group_size" in content
+        assert "G1" in content
+        assert "G2" in content
+
+
+def test_cli_integration_with_sample_data():
+    # Use the sample data for end-to-end test
+    sample_dir = Path(__file__).parent.parent / "sample_data"
+    grads_path = sample_dir / "graduates.csv"
+    tables_path = sample_dir / "tables.csv"
+    
+    with tempfile.TemporaryDirectory() as tempdir:
+        output_path = Path(tempdir) / "assignment.csv"
+        result = main(["--graduates", str(grads_path), "--tables", str(tables_path), "--output", str(output_path)])
+        assert result == 0
+        assert output_path.exists()
+        content = output_path.read_text(encoding="utf-8")
+        lines = content.strip().split('\n')
+        assert len(lines) >= 6  # header + 5 graduates
+        # Check that all graduates are assigned
+        assigned_ids = set()
+        for line in lines[1:]:
+            parts = line.split(',')
+            assigned_ids.add(parts[1])
+        assert assigned_ids == {"G1", "G2", "G3", "G4", "G5"}

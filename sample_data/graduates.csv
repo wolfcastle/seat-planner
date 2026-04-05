@@ -1,0 +1,6 @@
+graduate_id,name,group_size,nearby_ids
+G1,Alice,3,G2;G3
+G2,Bob,2,G1
+G3,Charlie,2,G1
+G4,Diana,4,
+G5,Eve,1,
