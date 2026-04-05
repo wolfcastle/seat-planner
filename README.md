@@ -21,6 +21,12 @@ Utility for creating a seating plan for a large event like a graduation banquet 
 
 3. Check the output CSV for table assignments.
 
+## Data Generation Utilities
+Generate sample CSV files for testing:
+
+- Tables: `python generate_tables.py --num-tables 12 --capacity 10 --output tables.csv`
+  - Optional: `--grid-rows 3 --grid-cols 4` for custom grid layout
+
 ## Example
 See `sample_data/` for example input files (graduates_100.csv, tables_100.csv).
 
