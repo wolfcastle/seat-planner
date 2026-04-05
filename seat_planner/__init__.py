@@ -1,0 +1,12 @@
+"""Seat planner package."""
+
+from .cli import main
+from .input import parse_graduates_csv, parse_tables_csv
+from .solver import assign_groups_to_tables
+
+__all__ = [
+    "main",
+    "parse_graduates_csv",
+    "parse_tables_csv",
+    "assign_groups_to_tables",
+]
