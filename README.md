@@ -1,2 +1,28 @@
 # seat-planner
 Utility for creating a seating plan for a large event like a graduation banquet given constraints
+
+## Features
+- Assigns graduates and their guests to tables while keeping groups together
+- Prioritizes seating friends nearby (same table or adjacent tables)
+- Supports venue layouts with table positions for adjacency calculation
+- Command-line interface for CSV input/output
+
+## Usage
+1. Prepare CSV files:
+   - `graduates.csv`: columns `graduate_id`, `name`, `group_size`, `nearby_ids` (semicolon-separated)
+   - `tables.csv`: columns `table_id`, `capacity`, `row`, `col`, `section` (row/col optional for adjacency)
+
+2. Run the planner:
+   ```
+   python main.py --graduates graduates.csv --tables tables.csv --output assignment.csv
+   ```
+
+3. Check the output CSV for table assignments.
+
+## Example
+See `sample_data/` for example input files.
+
+## Development
+- Install dependencies: `pip install -r requirements.txt`
+- Run tests: `pytest`
+- All stages completed with incremental commits.
