@@ -5,6 +5,7 @@ import csv
 from pathlib import Path
 
 from .input import parse_graduates_csv, parse_tables_csv
+from .models import VenueLayout
 from .solver import AssignmentResult, assign_groups_to_tables
 
 
@@ -27,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
 
     groups = parse_graduates_csv(args.graduates)
     tables = parse_tables_csv(args.tables)
-    result = assign_groups_to_tables(groups, tables)
+    venue = VenueLayout.from_tables(tables)
+    result = assign_groups_to_tables(groups, venue)
     write_assignment_csv(result, args.output)
 
     if result.unassigned_groups:

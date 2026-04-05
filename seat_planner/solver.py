@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Tuple
 
-from .models import GraduateGroup, Table
+from .models import GraduateGroup, Table, VenueLayout
 
 @dataclass(frozen=True)
 class AssignmentResult:
@@ -12,16 +12,17 @@ class AssignmentResult:
     unassigned_groups: List[GraduateGroup]
 
 
-def assign_groups_to_tables(groups: Iterable[GraduateGroup], tables: Iterable[Table]) -> AssignmentResult:
+def assign_groups_to_tables(groups: Iterable[GraduateGroup], venue: VenueLayout) -> AssignmentResult:
     sorted_groups = sorted(groups, key=lambda group: group.group_size, reverse=True)
+    tables = venue.tables
     sorted_tables = sorted(tables, key=lambda table: table.capacity)
 
     remaining_capacity = {table.table_id: table.capacity for table in sorted_tables}
     table_assignments: Dict[str, List[GraduateGroup]] = defaultdict(list)
     unassigned: List[GraduateGroup] = []
 
-    # Build a set of assigned graduate IDs for quick lookup
-    assigned_graduates = set()
+    # Track where each graduate is assigned
+    graduate_to_table: Dict[str, str] = {}
 
     for group in sorted_groups:
         best_table_id = None
@@ -31,14 +32,18 @@ def assign_groups_to_tables(groups: Iterable[GraduateGroup], tables: Iterable[Ta
         for table in sorted_tables:
             cap = remaining_capacity[table.table_id]
             if cap >= group.group_size:
-                # Calculate friend score: number of nearby friends already at this table
-                friend_score = sum(
-                    1 for nearby_id in group.nearby_ids
-                    if nearby_id in assigned_graduates and any(g.graduate_id == nearby_id for g in table_assignments[table.table_id])
-                )
+                # Calculate friend score: 2 for same table, 1 for adjacent
+                friend_score = 0
+                for nearby_id in group.nearby_ids:
+                    if nearby_id in graduate_to_table:
+                        friend_table = graduate_to_table[nearby_id]
+                        if friend_table == table.table_id:
+                            friend_score += 2
+                        elif friend_table in venue.neighbors(table.table_id):
+                            friend_score += 1
                 after = cap - group.group_size
 
-                # Prefer higher friend score, then larger remaining capacity (less tight fit)
+                # Prefer higher friend score, then larger remaining capacity
                 if (friend_score > best_score or
                     (friend_score == best_score and (best_capacity_after is None or after > best_capacity_after))):
                     best_table_id = table.table_id
@@ -51,13 +56,13 @@ def assign_groups_to_tables(groups: Iterable[GraduateGroup], tables: Iterable[Ta
 
         table_assignments[best_table_id].append(group)
         remaining_capacity[best_table_id] -= group.group_size
-        assigned_graduates.add(group.graduate_id)
+        graduate_to_table[group.graduate_id] = best_table_id
 
     return AssignmentResult(table_assignments=dict(table_assignments), unassigned_groups=unassigned)
 
 
-def validate_assignment(result: AssignmentResult, tables: Iterable[Table]) -> bool:
-    capacity_by_table = {table.table_id: table.capacity for table in tables}
+def validate_assignment(result: AssignmentResult, venue: VenueLayout) -> bool:
+    capacity_by_table = {table.table_id: table.capacity for table in venue.tables}
     for table_id, groups in result.table_assignments.items():
         total = sum(group.group_size for group in groups)
         if total > capacity_by_table.get(table_id, 0):

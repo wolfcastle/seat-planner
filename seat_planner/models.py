@@ -35,4 +35,20 @@ class VenueLayout:
 
     @classmethod
     def from_tables(cls, tables: Iterable[Table]) -> "VenueLayout":
-        return cls(tables=list(tables))
+        tables_list = list(tables)
+        adjacency = cls._build_adjacency(tables_list)
+        return cls(tables=tables_list, adjacency=adjacency)
+
+    @staticmethod
+    def _build_adjacency(tables: List[Table]) -> Dict[str, List[str]]:
+        adjacency: Dict[str, List[str]] = {}
+        # Build adjacency based on row/col if available
+        for table in tables:
+            if table.row is not None and table.col is not None:
+                neighbors = []
+                for other in tables:
+                    if other.table_id != table.table_id and other.row is not None and other.col is not None:
+                        if abs(other.row - table.row) + abs(other.col - table.col) == 1:
+                            neighbors.append(other.table_id)
+                adjacency[table.table_id] = neighbors
+        return adjacency
