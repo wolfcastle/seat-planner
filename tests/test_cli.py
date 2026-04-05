@@ -31,8 +31,8 @@ T1,3,1,1,A
 def test_cli_integration_with_sample_data():
     # Use the sample data for end-to-end test
     sample_dir = Path(__file__).parent.parent / "sample_data"
-    grads_path = sample_dir / "graduates.csv"
-    tables_path = sample_dir / "tables.csv"
+    grads_path = sample_dir / "graduates_100.csv"
+    tables_path = sample_dir / "tables_100.csv"
     
     with tempfile.TemporaryDirectory() as tempdir:
         output_path = Path(tempdir) / "assignment.csv"

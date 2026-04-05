@@ -20,7 +20,7 @@ Utility for creating a seating plan for a large event like a graduation banquet 
 3. Check the output CSV for table assignments.
 
 ## Example
-See `sample_data/` for example input files.
+See `sample_data/` for example input files (graduates_100.csv, tables_100.csv).
 
 ## Development
 - Install dependencies: `pip install -r requirements.txt`
