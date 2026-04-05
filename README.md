@@ -32,6 +32,14 @@ Generate sample CSV files for testing:
   - Generates friend lists for each graduate with a maximum number of friends
   - Optional: `--seed 42` for reproducible results
 
+## Visualization
+The package also includes a simple table grid visualizer:
+
+- `ascii_assignment_grid(result, venue)` returns a text-based table layout
+- `render_assignment_grid(result, venue, output_path)` saves a PNG image
+
+You can use it from Python after building a seating assignment.
+
 ## Example
 See `sample_data/` for example input files (graduates_100.csv, tables_100.csv).
 

@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Iterable, List, Optional
+
+from matplotlib import pyplot as plt
+from matplotlib.patches import Rectangle
+
+from .models import Table, VenueLayout
+from .solver import AssignmentResult
+
+
+def _resolve_grid_dimensions(tables: Iterable[Table]) -> tuple[int, int, int, int]:
+    rows = [table.row for table in tables if table.row is not None]
+    cols = [table.col for table in tables if table.col is not None]
+
+    if rows and cols:
+        return min(rows), max(rows), min(cols), max(cols)
+
+    count = sum(1 for _ in tables)
+    side = int(count ** 0.5)
+    cols = side if side * side >= count else side + 1
+    return 1, side, 1, cols
+
+
+def _grid_position(table: Table) -> tuple[int, int]:
+    if table.row is None or table.col is None:
+        raise ValueError("Table row and col must be defined for visualization.")
+    return table.row, table.col
+
+
+def render_assignment_grid(result: AssignmentResult, venue: VenueLayout, output_path: Optional[str | Path] = None, dpi: int = 100) -> Optional[Path]:
+    """Render an assignment grid image and optionally save it to a file."""
+    min_row, max_row, min_col, max_col = _resolve_grid_dimensions(venue.tables)
+    num_rows = max_row - min_row + 1
+    num_cols = max_col - min_col + 1
+    figsize = (max(6, num_cols * 1.5), max(4, num_rows * 1.2))
+
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.set_xlim(0, num_cols)
+    ax.set_ylim(0, num_rows)
+    ax.invert_yaxis()
+    ax.axis("off")
+
+    table_map = {table.table_id: table for table in venue.tables}
+
+    for table in venue.tables:
+        row, col = _grid_position(table)
+        x = col - min_col
+        y = row - min_row
+
+        rect = Rectangle((x, y), 1, 1, fill=True, edgecolor="black", facecolor="#f0f0f0")
+        ax.add_patch(rect)
+
+        groups = result.table_assignments.get(table.table_id, [])
+        lines: List[str] = [f"{table.table_id} ({table.capacity})"]
+        for group in groups:
+            lines.append(f"{group.graduate_id}:{group.group_size}")
+
+        ax.text(
+            x + 0.5,
+            y + 0.5,
+            "\n".join(lines),
+            ha="center",
+            va="center",
+            fontsize=8,
+            family="monospace",
+        )
+
+    ax.set_title("Seating Plan")
+    plt.tight_layout()
+
+    if output_path:
+        output_file = Path(output_path)
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(output_file, dpi=dpi)
+        plt.close(fig)
+        return output_file
+
+    plt.show()
+    plt.close(fig)
+    return None
+
+
+def ascii_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
+    min_row, max_row, min_col, max_col = _resolve_grid_dimensions(venue.tables)
+    num_rows = max_row - min_row + 1
+    num_cols = max_col - min_col + 1
+
+    grid: list[list[str]] = [["" for _ in range(num_cols)] for _ in range(num_rows)]
+    for table in venue.tables:
+        row, col = _grid_position(table)
+        r = row - min_row
+        c = col - min_col
+        groups = result.table_assignments.get(table.table_id, [])
+        lines = [f"{table.table_id} ({table.capacity})"]
+        for group in groups:
+            lines.append(f"{group.graduate_id}:{group.group_size}")
+        grid[r][c] = " | ".join(lines)
+
+    row_strings = []
+    for r in range(num_rows):
+        row_strings.append("  ".join(cell or "[empty]" for cell in grid[r]))
+    return "\n\n".join(row_strings)
