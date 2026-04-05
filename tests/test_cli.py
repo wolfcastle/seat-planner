@@ -41,10 +41,11 @@ def test_cli_integration_with_sample_data():
         assert output_path.exists()
         content = output_path.read_text(encoding="utf-8")
         lines = content.strip().split('\n')
-        assert len(lines) >= 6  # header + 5 graduates
+        assert len(lines) >= 17  # header + 16 graduates
         # Check that all graduates are assigned
         assigned_ids = set()
         for line in lines[1:]:
             parts = line.split(',')
             assigned_ids.add(parts[1])
-        assert assigned_ids == {"G1", "G2", "G3", "G4", "G5"}
+        expected_ids = {f"{group}{i}" for group in "JNBG" for i in "1234"}
+        assert assigned_ids == expected_ids
