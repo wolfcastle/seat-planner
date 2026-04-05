@@ -1,4 +1,5 @@
 # Test dependencies
 pytest>=7.0
 ortools>=9.0
+numpy>=1.21
 pytest-cov>=7.0

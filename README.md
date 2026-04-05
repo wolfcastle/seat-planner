@@ -27,6 +27,10 @@ Generate sample CSV files for testing:
 - Tables: `python generate_tables.py --num-tables 12 --capacity 10 --output tables.csv`
   - Optional: `--grid-rows 3 --grid-cols 4` for custom grid layout
 
+- Graduates: `python generate_graduates.py --num-graduates 100 --min-seats 4 --max-seats 9 --output graduates.csv`
+  - Uses normal distribution for group sizes
+  - Optional: `--seed 42` for reproducible results
+
 ## Example
 See `sample_data/` for example input files (graduates_100.csv, tables_100.csv).
 
