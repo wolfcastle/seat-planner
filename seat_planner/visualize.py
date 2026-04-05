@@ -102,3 +102,70 @@ def ascii_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
     for r in range(num_rows):
         row_strings.append("  ".join(cell or "[empty]" for cell in grid[r]))
     return "\n\n".join(row_strings)
+
+
+def html_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
+    min_row, max_row, min_col, max_col = _resolve_grid_dimensions(venue.tables)
+    num_rows = max_row - min_row + 1
+    num_cols = max_col - min_col + 1
+
+    grid: list[list[str]] = [["" for _ in range(num_cols)] for _ in range(num_rows)]
+    for table in venue.tables:
+        row, col = _grid_position(table)
+        r = row - min_row
+        c = col - min_col
+        groups = result.table_assignments.get(table.table_id, [])
+        total_assigned = sum(group.group_size for group in groups)
+        fullness = total_assigned / table.capacity if table.capacity > 0 else 0
+        # Hue from 120 (green) to 0 (red) as fullness increases
+        hue = 120 * (1 - fullness)
+        color = f"hsl({hue:.0f}, 70%, 80%)"
+        content = f"<strong>{table.table_id} ({table.capacity})</strong>"
+        tooltip = "\n".join(f"{group.graduate_id}:{group.group_size}" for group in groups) if groups else "No assignments"
+        grid[r][c] = f'<div class="cell" style="background-color: {color};" title="{tooltip}">{content}</div>'
+
+    html = f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seating Plan</title>
+    <style>
+        .grid {{
+            display: grid;
+            grid-template-columns: repeat({num_cols}, 1fr);
+            gap: 10px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }}
+        .cell {{
+            border: 1px solid black;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            text-align: center;
+        }}
+        h1 {{
+            text-align: center;
+        }}
+    </style>
+</head>
+<body>
+    <h1>Seating Plan</h1>
+    <div class="grid">
+"""
+
+    for r in range(num_rows):
+        for c in range(num_cols):
+            if grid[r][c]:
+                html += grid[r][c]
+            else:
+                html += '<div class="cell">[empty]</div>'
+
+    html += """
+    </div>
+</body>
+</html>
+"""
+    return html

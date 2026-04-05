@@ -7,7 +7,7 @@ from pathlib import Path
 from .input import parse_graduates_csv, parse_tables_csv, parse_assignment_csv
 from .models import VenueLayout
 from .solver import AssignmentResult, assign_groups_to_tables, assign_groups_with_cp
-from .visualize import ascii_assignment_grid, render_assignment_grid
+from .visualize import ascii_assignment_grid, render_assignment_grid, html_assignment_grid
 
 
 def write_assignment_csv(result: AssignmentResult, output_path: str | Path) -> None:
@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     visualize_parser.add_argument("--tables-csv", required=True, help="Path to tables CSV")
     visualize_parser.add_argument("--output-file", help="Path to save PNG visualization (if not specified, displays interactively)")
     visualize_parser.add_argument("--ascii", action='store_true', help="Print ASCII grid to console instead of PNG")
+    visualize_parser.add_argument("--html-output", help="Path to save HTML visualization")
 
     args = parser.parse_args(argv)
 
@@ -81,6 +82,10 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.ascii:
             print(ascii_assignment_grid(result, venue))
+        elif args.html_output:
+            html_content = html_assignment_grid(result, venue)
+            Path(args.html_output).write_text(html_content, encoding='utf-8')
+            print(f"Saved HTML visualization to {args.html_output}")
         else:
             output = render_assignment_grid(result, venue, args.output_file)
             if output:
