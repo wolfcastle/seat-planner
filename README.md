@@ -14,8 +14,10 @@ Utility for creating a seating plan for a large event like a graduation banquet 
 
 2. Run the planner:
    ```
-   python main.py --graduates graduates.csv --tables tables.csv --output assignment.csv
+   python main.py --graduates graduates.csv --tables tables.csv --output assignment.csv [--algorithm greedy|cp]
    ```
+   - `greedy`: Fast heuristic (default)
+   - `cp`: Constraint programming for optimal friend clustering (slower but better quality)
 
 3. Check the output CSV for table assignments.
 

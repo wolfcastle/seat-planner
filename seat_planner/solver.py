@@ -4,6 +4,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Tuple
 
+from ortools.sat.python import cp_model
+
 from .models import GraduateGroup, Table, VenueLayout
 
 @dataclass(frozen=True)
@@ -59,6 +61,69 @@ def assign_groups_to_tables(groups: Iterable[GraduateGroup], venue: VenueLayout)
         graduate_to_table[group.graduate_id] = best_table_id
 
     return AssignmentResult(table_assignments=dict(table_assignments), unassigned_groups=unassigned)
+
+
+def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout) -> AssignmentResult:
+    model = cp_model.CpModel()
+    groups_list = list(groups)
+    tables_list = venue.tables
+    num_groups = len(groups_list)
+    num_tables = len(tables_list)
+
+    # Variables: x[g][t] = 1 if group g assigned to table t
+    x = {}
+    for g in range(num_groups):
+        for t in range(num_tables):
+            x[g, t] = model.NewBoolVar(f'x_{g}_{t}')
+
+    # Each group assigned to exactly one table
+    for g in range(num_groups):
+        model.Add(sum(x[g, t] for t in range(num_tables)) == 1)
+
+    # Capacity constraints
+    for t in range(num_tables):
+        model.Add(sum(x[g, t] * groups_list[g].group_size for g in range(num_groups)) <= tables_list[t].capacity)
+
+    # Objective: maximize friend proximity
+    objective_terms = []
+    z_same = {}
+    z_adj = {}
+    for g1 in range(num_groups):
+        for g2 in range(g1 + 1, num_groups):
+            if groups_list[g2].graduate_id in groups_list[g1].nearby_ids:
+                # Same table: +2
+                for t in range(num_tables):
+                    z_same[g1, g2, t] = model.NewBoolVar(f'z_same_{g1}_{g2}_{t}')
+                    model.AddMultiplicationEquality(z_same[g1, g2, t], [x[g1, t], x[g2, t]])
+                    objective_terms.append(2 * z_same[g1, g2, t])
+                # Adjacent tables: +1
+                for t1 in range(num_tables):
+                    for t2 in range(t1 + 1, num_tables):
+                        if tables_list[t2].table_id in venue.neighbors(tables_list[t1].table_id):
+                            z_adj[g1, g2, t1, t2] = model.NewBoolVar(f'z_adj_{g1}_{g2}_{t1}_{t2}')
+                            model.AddMultiplicationEquality(z_adj[g1, g2, t1, t2], [x[g1, t1], x[g2, t2]])
+                            objective_terms.append(z_adj[g1, g2, t1, t2])
+                            z_adj[g1, g2, t2, t1] = model.NewBoolVar(f'z_adj_{g1}_{g2}_{t2}_{t1}')
+                            model.AddMultiplicationEquality(z_adj[g1, g2, t2, t1], [x[g1, t2], x[g2, t1]])
+                            objective_terms.append(z_adj[g1, g2, t2, t1])
+
+    model.Maximize(sum(objective_terms))
+
+    # Solve
+    solver = cp_model.CpSolver()
+    status = solver.Solve(model)
+
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        table_assignments = defaultdict(list)
+        for g in range(num_groups):
+            for t in range(num_tables):
+                if solver.Value(x[g, t]):
+                    table_assignments[tables_list[t].table_id].append(groups_list[g])
+                    break
+        return AssignmentResult(table_assignments=dict(table_assignments), unassigned_groups=[])
+    else:
+        # If no solution, fall back to greedy
+        return assign_groups_to_tables(groups, venue)
 
 
 def validate_assignment(result: AssignmentResult, venue: VenueLayout) -> bool:

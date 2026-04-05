@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .input import parse_graduates_csv, parse_tables_csv
 from .models import VenueLayout
-from .solver import AssignmentResult, assign_groups_to_tables
+from .solver import AssignmentResult, assign_groups_to_tables, assign_groups_with_cp
 
 
 def write_assignment_csv(result: AssignmentResult, output_path: str | Path) -> None:
@@ -24,12 +24,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--graduates", required=True, help="Path to graduates CSV")
     parser.add_argument("--tables", required=True, help="Path to tables CSV")
     parser.add_argument("--output", required=True, help="Path to output assignment CSV")
+    parser.add_argument("--algorithm", choices=["greedy", "cp"], default="greedy", help="Algorithm to use: greedy or constraint programming (cp)")
     args = parser.parse_args(argv)
 
     groups = parse_graduates_csv(args.graduates)
     tables = parse_tables_csv(args.tables)
     venue = VenueLayout.from_tables(tables)
-    result = assign_groups_to_tables(groups, venue)
+
+    if args.algorithm == "cp":
+        result = assign_groups_with_cp(groups, venue)
+    else:
+        result = assign_groups_to_tables(groups, venue)
+
     write_assignment_csv(result, args.output)
 
     if result.unassigned_groups:
