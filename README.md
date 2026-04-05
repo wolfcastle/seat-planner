@@ -27,8 +27,9 @@ Generate sample CSV files for testing:
 - Tables: `python generate_tables.py --num-tables 12 --capacity 10 --output tables.csv`
   - Optional: `--grid-rows 3 --grid-cols 4` for custom grid layout
 
-- Graduates: `python generate_graduates.py --num-graduates 100 --min-seats 4 --max-seats 9 --output graduates.csv`
+- Graduates: `python generate_graduates.py --num-graduates 100 --min-seats 4 --max-seats 9 --max-friends 3 --output graduates.csv`
   - Uses normal distribution for group sizes
+  - Generates friend lists for each graduate with a maximum number of friends
   - Optional: `--seed 42` for reproducible results
 
 ## Example
