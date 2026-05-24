@@ -21,6 +21,8 @@ def test_ascii_assignment_grid():
     )
 
     output = ascii_assignment_grid(result, venue)
+    assert "Graduates seated: 1" in output
+    assert "Guests seated: 2" in output
     assert "T1 (8)" in output
     assert "G1:3" in output
     assert "T2 (8)" in output
@@ -58,6 +60,8 @@ def test_html_assignment_grid():
     output = html_assignment_grid(result, venue)
     assert "<!DOCTYPE html>" in output
     assert "<title>Seating Plan</title>" in output
+    assert "Graduates seated: 1" in output
+    assert "Guests seated: 2" in output
     assert "T1 (8)" in output
     assert "T2 (8)" in output
     assert '<div class="cell"' in output

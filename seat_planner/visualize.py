@@ -29,6 +29,13 @@ def _grid_position(table: Table) -> tuple[int, int]:
     return table.row, table.col
 
 
+def _seating_totals(result: AssignmentResult) -> tuple[int, int]:
+    assigned_groups = [group for groups in result.table_assignments.values() for group in groups]
+    total_graduates = len(assigned_groups)
+    total_guests = sum(max(0, group.group_size - 1) for group in assigned_groups)
+    return total_graduates, total_guests
+
+
 def render_assignment_grid(result: AssignmentResult, venue: VenueLayout, output_path: Optional[str | Path] = None, dpi: int = 100) -> Optional[Path]:
     """Render an assignment grid image and optionally save it to a file."""
     min_row, max_row, min_col, max_col = _resolve_grid_dimensions(venue.tables)
@@ -41,6 +48,10 @@ def render_assignment_grid(result: AssignmentResult, venue: VenueLayout, output_
     ax.set_ylim(0, num_rows)
     ax.invert_yaxis()
     ax.axis("off")
+
+    total_graduates, total_guests = _seating_totals(result)
+    summary = f"Graduates seated: {total_graduates}\nGuests seated: {total_guests}"
+    fig.text(0.02, 0.02, summary, ha="left", va="bottom", fontsize=10, family="monospace")
 
     table_map = {table.table_id: table for table in venue.tables}
 
@@ -98,16 +109,25 @@ def ascii_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
             lines.append(f"{group.graduate_id}:{group.group_size}")
         grid[r][c] = " | ".join(lines)
 
+    total_graduates, total_guests = _seating_totals(result)
+    summary = [
+        f"Graduates seated: {total_graduates}",
+        f"Guests seated: {total_guests}",
+        "",
+    ]
+
     row_strings = []
     for r in range(num_rows):
         row_strings.append("  ".join(cell or "[empty]" for cell in grid[r]))
-    return "\n\n".join(row_strings)
+    return "\n".join(summary + row_strings)
 
 
 def html_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
     min_row, max_row, min_col, max_col = _resolve_grid_dimensions(venue.tables)
     num_rows = max_row - min_row + 1
     num_cols = max_col - min_col + 1
+
+    total_graduates, total_guests = _seating_totals(result)
 
     grid: list[list[str]] = [["" for _ in range(num_cols)] for _ in range(num_rows)]
     for table in venue.tables:
@@ -139,6 +159,13 @@ def html_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
             max-width: 1200px;
             margin: 0 auto;
         }}
+        .summary {{
+            max-width: 1200px;
+            margin: 0 auto 16px auto;
+            font-family: monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }}
         .cell {{
             border: 1px solid black;
             padding: 10px;
@@ -153,6 +180,10 @@ def html_assignment_grid(result: AssignmentResult, venue: VenueLayout) -> str:
 </head>
 <body>
     <h1>Seating Plan</h1>
+    <div class="summary">
+        <p>Graduates seated: {total_graduates}</p>
+        <p>Guests seated: {total_guests}</p>
+    </div>
     <div class="grid">
 """
 
