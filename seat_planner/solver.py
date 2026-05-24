@@ -63,7 +63,7 @@ def assign_groups_to_tables(groups: Iterable[GraduateGroup], venue: VenueLayout)
     return AssignmentResult(table_assignments=dict(table_assignments), unassigned_groups=unassigned)
 
 
-def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout) -> AssignmentResult:
+def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout, progress: bool = False) -> AssignmentResult:
     model = cp_model.CpModel()
     groups_list = list(groups)
     tables_list = venue.tables
@@ -111,7 +111,13 @@ def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout) -
 
     # Solve
     solver = cp_model.CpSolver()
-    status = solver.Solve(model)
+    if progress:
+        print(f"[CP solver] Solving {num_groups} groups on {num_tables} tables...", flush=True)
+        if hasattr(solver.parameters, "log_search_progress"):
+            solver.parameters.log_search_progress = True
+        status = solver.Solve(model)
+    else:
+        status = solver.Solve(model)
 
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         table_assignments = defaultdict(list)

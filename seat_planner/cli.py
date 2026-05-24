@@ -39,6 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     assign_parser.add_argument("--tables", required=True, help="Path to tables CSV")
     assign_parser.add_argument("--output", required=True, help="Path to output assignment CSV")
     assign_parser.add_argument("--algorithm", choices=["greedy", "cp"], default="greedy", help="Algorithm to use: greedy or constraint programming (cp)")
+    assign_parser.add_argument("--verbose", action="store_true", help="Print progress information when using the CP solver")
 
     # Visualize command
     visualize_parser = subparsers.add_parser('visualize', help='Visualize an existing seating assignment')
@@ -56,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         venue = VenueLayout.from_tables(tables)
 
         if args.algorithm == "cp":
-            result = assign_groups_with_cp(groups, venue)
+            result = assign_groups_with_cp(groups, venue, progress=args.verbose)
         else:
             result = assign_groups_to_tables(groups, venue)
 

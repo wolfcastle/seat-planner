@@ -66,6 +66,21 @@ def test_assign_groups_with_cp():
     assert validate_assignment(result, venue)
 
 
+def test_assign_groups_with_cp_progress():
+    groups = [
+        GraduateGroup(graduate_id="G1", name="Alice", group_size=2, nearby_ids=["G2"]),
+        GraduateGroup(graduate_id="G2", name="Bob", group_size=2, nearby_ids=["G1"]),
+    ]
+    tables = [Table(table_id="T1", capacity=4)]
+    venue = VenueLayout.from_tables(tables)
+
+    result = assign_groups_with_cp(groups, venue, progress=True)
+    assert not result.unassigned_groups
+    assert result.table_assignments["T1"][0].graduate_id == "G1"
+    assert result.table_assignments["T1"][1].graduate_id == "G2"
+    assert validate_assignment(result, venue)
+
+
 def test_assign_groups_with_layout_adjacency():
     groups = [
         GraduateGroup(graduate_id="G1", name="Alice", group_size=3, nearby_ids=["G2"]),
