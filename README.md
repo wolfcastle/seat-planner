@@ -9,7 +9,7 @@ Utility for creating a seating plan for a large event like a graduation banquet 
 
 ## Usage
 1. Prepare CSV files:
-   - `graduates.csv`: columns `graduate_id`, `name`, `group_size`, `nearby_ids` (semicolon-separated)
+   - `graduates.csv`: columns `graduate_id`, `name`, `group_size`, `nearby_ids`, `must_sit_together_ids` (both semicolon-separated)
    - `tables.csv`: columns `table_id`, `capacity`, `row`, `col`, `section` (row/col optional for adjacency)
 
 2. Run the planner:
@@ -46,6 +46,40 @@ The package includes a table grid visualizer accessible via command line:
 - `render_assignment_grid(result, venue, output_path)` saves a PNG image
 
 Use the `visualize` command as shown above, or from Python after building a seating assignment.
+
+## Constraints
+
+### Soft Constraints: `nearby_ids`
+Each graduate can optionally list friends they'd like to sit near. The algorithm will try to honor these requests:
+- Same table: +2 priority
+- Adjacent table: +1 priority
+- If a friend cannot be seated nearby, the graduate is still assigned (no hard requirement)
+
+Example in graduates.csv:
+```
+graduate_id,name,group_size,nearby_ids,must_sit_together_ids
+G001,Alice,2,G002;G003,
+G002,Bob,2,G001,
+G003,Carol,1,G001,
+```
+
+### Hard Constraints: `must_sit_together_ids`
+Some graduates must sit at the same table (e.g., siblings with separate tickets). These are hard constraints:
+- If all members of a must-sit-together group fit at a single table, they are seated together
+- If any member of the group cannot fit at a single table, **the entire group remains unassigned** (atomic failure)
+- Constraints must be bidirectional: if graduate A lists B, then B must list A
+
+Example in graduates.csv:
+```
+graduate_id,name,group_size,nearby_ids,must_sit_together_ids
+G101,Sibling A,2,,G102
+G102,Sibling B,3,,G101
+G103,Friend,2,,
+```
+
+In this example, G101 and G102 must sit together (total: 5 seats). If no table has at least 5 consecutive seats, both G101 and G102 will be marked unassigned.
+
+**Warning messages** will indicate which constraint groups could not be satisfied during assignment.
 
 ## Example
 See `sample_data/` for example input files (graduates_100.csv, tables_100.csv).

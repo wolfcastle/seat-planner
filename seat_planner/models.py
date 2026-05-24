@@ -9,6 +9,7 @@ class GraduateGroup:
     name: Optional[str]
     group_size: int
     nearby_ids: List[str] = field(default_factory=list)
+    must_sit_together_ids: List[str] = field(default_factory=list)
 
     @property
     def guest_count(self) -> int:

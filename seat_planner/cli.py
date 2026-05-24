@@ -5,7 +5,7 @@ import csv
 from pathlib import Path
 
 from .input import parse_graduates_csv, parse_tables_csv, parse_assignment_csv
-from .models import VenueLayout
+from .models import VenueLayout, GraduateGroup
 from .solver import AssignmentResult, assign_groups_to_tables, assign_groups_with_cp
 from .visualize import ascii_assignment_grid, render_assignment_grid, html_assignment_grid
 
@@ -70,6 +70,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Wrote seating plan to {args.output}")
             print(f"Wrote unassigned groups to {unassigned_output}")
             print(f"Warning: {len(result.unassigned_groups)} groups could not be assigned.")
+            
+            if result.invalid_constraints:
+                # Filter to only multi-member constraints (exclude single graduates)
+                multi_member_constraints = [c for c in result.invalid_constraints if ";" in c]
+                if multi_member_constraints:
+                    print(f"\nConstraint violations ({len(multi_member_constraints)}):")
+                    for constraint in multi_member_constraints:
+                        print(f"  - {constraint}")
+            
             return 1
 
         print(f"Wrote seating plan to {args.output}")

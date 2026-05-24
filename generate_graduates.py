@@ -48,14 +48,15 @@ def generate_graduates_csv(
     output_path = Path(output_path)
     with output_path.open("w", newline="", encoding="utf-8") as csvfile:
         writer = csv.writer(csvfile)
-        writer.writerow(["graduate_id", "name", "group_size", "nearby_ids"])
+        writer.writerow(["graduate_id", "name", "group_size", "nearby_ids", "must_sit_together_ids"])
 
         for i in range(1, num_graduates + 1):
             size = _sample_group_size(min_seats, max_seats, rng)
             graduate_id = f"G{i:03d}"
             name = f"Graduate{i}"
             nearby_ids = ";".join(friend_lists.get(graduate_id, []))
-            writer.writerow([graduate_id, name, size, nearby_ids])
+            must_sit_together_ids = ""  # Empty by default; users can populate if needed
+            writer.writerow([graduate_id, name, size, nearby_ids, must_sit_together_ids])
 
 
 if __name__ == "__main__":

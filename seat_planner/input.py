@@ -14,9 +14,30 @@ def _parse_int(value: str, field_name: str) -> int:
         raise ValueError(f"Invalid integer for {field_name}: {value}") from exc
 
 
+def _validate_must_sit_together_bidirectional(groups_dict: Dict[str, GraduateGroup]) -> None:
+    """Validate that must_sit_together_ids references are bidirectional.
+    
+    If graduate A lists B as must_sit_together, then B must also list A.
+    """
+    for graduate_id, group in groups_dict.items():
+        for referenced_id in group.must_sit_together_ids:
+            if referenced_id not in groups_dict:
+                raise ValueError(
+                    f"Graduate {graduate_id} references unknown graduate {referenced_id} "
+                    f"in must_sit_together_ids"
+                )
+            referenced_group = groups_dict[referenced_id]
+            if graduate_id not in referenced_group.must_sit_together_ids:
+                raise ValueError(
+                    f"Graduate {graduate_id} lists {referenced_id} in must_sit_together_ids, "
+                    f"but {referenced_id} does not list {graduate_id}. "
+                    f"must_sit_together_ids must be bidirectional."
+                )
+
+
 def parse_graduates_csv(path: str | Path) -> List[GraduateGroup]:
     path = Path(path)
-    groups: List[GraduateGroup] = []
+    groups_dict: Dict[str, GraduateGroup] = {}
 
     with path.open(newline="", encoding="utf-8") as csvfile:
         reader = csv.DictReader(csvfile)
@@ -32,16 +53,21 @@ def parse_graduates_csv(path: str | Path) -> List[GraduateGroup]:
             nearby_raw = (row.get("nearby_ids") or "").strip()
             nearby_ids = [item.strip() for item in nearby_raw.split(";") if item.strip()]
 
-            groups.append(
-                GraduateGroup(
-                    graduate_id=graduate_id,
-                    name=(row.get("name") or "").strip() or None,
-                    group_size=group_size,
-                    nearby_ids=nearby_ids,
-                )
+            must_sit_together_raw = (row.get("must_sit_together_ids") or "").strip()
+            must_sit_together_ids = [item.strip() for item in must_sit_together_raw.split(";") if item.strip()]
+
+            groups_dict[graduate_id] = GraduateGroup(
+                graduate_id=graduate_id,
+                name=(row.get("name") or "").strip() or None,
+                group_size=group_size,
+                nearby_ids=nearby_ids,
+                must_sit_together_ids=must_sit_together_ids,
             )
 
-    return groups
+    # Validate bidirectional references for must_sit_together_ids
+    _validate_must_sit_together_bidirectional(groups_dict)
+
+    return list(groups_dict.values())
 
 
 def parse_tables_csv(path: str | Path) -> List[Table]:

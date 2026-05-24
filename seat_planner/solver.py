@@ -12,38 +12,94 @@ from .models import GraduateGroup, Table, VenueLayout
 class AssignmentResult:
     table_assignments: Dict[str, List[GraduateGroup]]
     unassigned_groups: List[GraduateGroup]
+    invalid_constraints: List[str] = None
+
+    def __post_init__(self):
+        # Work around frozen dataclass with mutable default
+        if self.invalid_constraints is None:
+            object.__setattr__(self, "invalid_constraints", [])
+
+
+def _find_constraint_clusters(groups: Iterable[GraduateGroup]) -> Dict[str, List[GraduateGroup]]:
+    """Find clusters of graduates that must sit together.
+    
+    Returns a dict mapping cluster_id (the graduate_id of the first member) to the list of groups in that cluster.
+    """
+    groups_list = list(groups)
+    groups_by_id = {g.graduate_id: g for g in groups_list}
+    
+    # Union-Find to identify connected components
+    parent: Dict[str, str] = {g.graduate_id: g.graduate_id for g in groups_list}
+    
+    def find(x: str) -> str:
+        if parent[x] != x:
+            parent[x] = find(parent[x])
+        return parent[x]
+    
+    def union(x: str, y: str) -> None:
+        px, py = find(x), find(y)
+        if px != py:
+            parent[px] = py
+    
+    # Union all groups that must sit together
+    for group in groups_list:
+        for other_id in group.must_sit_together_ids:
+            union(group.graduate_id, other_id)
+    
+    # Build clusters
+    clusters: Dict[str, List[GraduateGroup]] = defaultdict(list)
+    for group in groups_list:
+        root = find(group.graduate_id)
+        clusters[root].append(group)
+    
+    return dict(clusters)
 
 
 def assign_groups_to_tables(groups: Iterable[GraduateGroup], venue: VenueLayout) -> AssignmentResult:
-    sorted_groups = sorted(groups, key=lambda group: group.group_size, reverse=True)
+    groups_list = list(groups)
     tables = venue.tables
     sorted_tables = sorted(tables, key=lambda table: table.capacity)
 
     remaining_capacity = {table.table_id: table.capacity for table in sorted_tables}
     table_assignments: Dict[str, List[GraduateGroup]] = defaultdict(list)
     unassigned: List[GraduateGroup] = []
+    invalid_constraints: List[str] = []
 
     # Track where each graduate is assigned
     graduate_to_table: Dict[str, str] = {}
 
-    for group in sorted_groups:
+    # Find constraint clusters
+    clusters = _find_constraint_clusters(groups_list)
+    
+    # Sort clusters by total size (descending)
+    sorted_clusters = sorted(
+        clusters.items(),
+        key=lambda x: sum(g.group_size for g in x[1]),
+        reverse=True
+    )
+    
+    # Process each cluster
+    for cluster_id, cluster_groups in sorted_clusters:
+        cluster_size = sum(g.group_size for g in cluster_groups)
         best_table_id = None
         best_score = -1
         best_capacity_after = None
 
         for table in sorted_tables:
             cap = remaining_capacity[table.table_id]
-            if cap >= group.group_size:
-                # Calculate friend score: 2 for same table, 1 for adjacent
+            if cap >= cluster_size:
+                # Calculate friend score for entire cluster
                 friend_score = 0
-                for nearby_id in group.nearby_ids:
-                    if nearby_id in graduate_to_table:
-                        friend_table = graduate_to_table[nearby_id]
-                        if friend_table == table.table_id:
-                            friend_score += 2
-                        elif friend_table in venue.neighbors(table.table_id):
-                            friend_score += 1
-                after = cap - group.group_size
+                for group in cluster_groups:
+                    for nearby_id in group.nearby_ids:
+                        if nearby_id in graduate_to_table:
+                            friend_table = graduate_to_table[nearby_id]
+                            if friend_table == table.table_id:
+                                friend_score += 2
+                            elif friend_table in venue.neighbors(table.table_id):
+                                friend_score += 1
+                
+                after = cap - cluster_size
 
                 # Prefer higher friend score, then larger remaining capacity
                 if (friend_score > best_score or
@@ -53,14 +109,23 @@ def assign_groups_to_tables(groups: Iterable[GraduateGroup], venue: VenueLayout)
                     best_capacity_after = after
 
         if best_table_id is None:
-            unassigned.append(group)
+            # Entire cluster cannot be assigned
+            unassigned.extend(cluster_groups)
+            invalid_constraints.append(";".join(g.graduate_id for g in cluster_groups))
             continue
 
-        table_assignments[best_table_id].append(group)
-        remaining_capacity[best_table_id] -= group.group_size
-        graduate_to_table[group.graduate_id] = best_table_id
+        # Assign entire cluster to the best table
+        for group in cluster_groups:
+            table_assignments[best_table_id].append(group)
+            graduate_to_table[group.graduate_id] = best_table_id
+        
+        remaining_capacity[best_table_id] -= cluster_size
 
-    return AssignmentResult(table_assignments=dict(table_assignments), unassigned_groups=unassigned)
+    return AssignmentResult(
+        table_assignments=dict(table_assignments),
+        unassigned_groups=unassigned,
+        invalid_constraints=invalid_constraints
+    )
 
 
 def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout, progress: bool = False) -> AssignmentResult:
@@ -79,6 +144,16 @@ def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout, p
     # Each group assigned to exactly one table
     for g in range(num_groups):
         model.Add(sum(x[g, t] for t in range(num_tables)) == 1)
+
+    # Must-sit-together hard constraints
+    for g1 in range(num_groups):
+        for other_id in groups_list[g1].must_sit_together_ids:
+            # Find the index of other_id
+            g2 = next((i for i, g in enumerate(groups_list) if g.graduate_id == other_id), None)
+            if g2 is not None and g1 < g2:  # Avoid duplicate constraints
+                # g1 and g2 must be assigned to the same table
+                for t in range(num_tables):
+                    model.Add(x[g1, t] == x[g2, t])
 
     # Capacity constraints
     for t in range(num_tables):
@@ -107,7 +182,8 @@ def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout, p
                             model.AddMultiplicationEquality(z_adj[g1, g2, t2, t1], [x[g1, t2], x[g2, t1]])
                             objective_terms.append(z_adj[g1, g2, t2, t1])
 
-    model.Maximize(sum(objective_terms))
+    if objective_terms:
+        model.Maximize(sum(objective_terms))
 
     # Solve
     solver = cp_model.CpSolver()
@@ -129,15 +205,34 @@ def assign_groups_with_cp(groups: Iterable[GraduateGroup], venue: VenueLayout, p
         return AssignmentResult(table_assignments=dict(table_assignments), unassigned_groups=[])
     else:
         # If no solution, fall back to greedy
+        if progress:
+            print("[CP solver] No feasible solution found; falling back to greedy algorithm.", flush=True)
         return assign_groups_to_tables(groups, venue)
 
 
 def validate_assignment(result: AssignmentResult, venue: VenueLayout) -> bool:
     capacity_by_table = {table.table_id: table.capacity for table in venue.tables}
+    
+    # Build map of graduate to table for constraint checking
+    graduate_to_table: Dict[str, str] = {}
+    for table_id, groups in result.table_assignments.items():
+        for group in groups:
+            graduate_to_table[group.graduate_id] = table_id
+    
+    # Check capacity constraints
     for table_id, groups in result.table_assignments.items():
         total = sum(group.group_size for group in groups)
         if total > capacity_by_table.get(table_id, 0):
             return False
+    
+    # Check must_sit_together constraints
+    for table_id, groups in result.table_assignments.items():
+        for group in groups:
+            for other_id in group.must_sit_together_ids:
+                # Other graduate must be at the same table
+                if graduate_to_table.get(other_id) != table_id:
+                    return False
+    
     return True
 
 
